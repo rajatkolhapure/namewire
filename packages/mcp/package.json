@@ -1,6 +1,6 @@
 {
   "name": "@rishicds/namewire-mcp",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "namewire as an MCP server: plan and apply domain connections from an AI agent, with the user approving every write.",
   "license": "MIT",
   "type": "module",
