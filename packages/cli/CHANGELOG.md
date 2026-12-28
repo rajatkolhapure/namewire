@@ -1,5 +1,36 @@
 # namewire
 
+## 0.3.0
+
+### Minor Changes
+
+- e115f04: Sign in to AWS, Google Cloud and Azure with IAM instead of a stored key: `namewire login aws --iam` (or `gcp`, `azure`) uses the identity your `aws`, `gcloud` or `az` command is signed in with, including SSO, roles and managed identities. In CI, set `NAMEWIRE_IAM=aws`.
+- e115f04: The MCP server no longer needs a restart after `namewire login`: it reads your accounts again on every call. `detect_project` says which accounts are linked, `plan_connect` needs only a domain when the project shows where it runs, a broken setup is an explained error instead of a dead server, and `apply_plan` answers before clients time out. Embedders: `createServer` and `startMcpServer` now take `session` instead of `kit` and `targetPlugins`.
+- e115f04: Once a domain is live, namewire asks if you'd like to star it on GitHub: take me to the page, already done, or don't ask me again. Any answer is remembered, and the reminder line and banner link go away too.
+
+### Patch Changes
+
+- Updated dependencies [e115f04]
+- Updated dependencies [e115f04]
+  - @rishicds/namewire-core@0.4.0
+  - @rishicds/namewire-provider-aws@0.2.0
+  - @rishicds/namewire-provider-gcp@0.2.0
+  - @rishicds/namewire-provider-azure@0.2.0
+  - @rishicds/namewire-mcp@0.3.0
+  - @rishicds/namewire-provider-cloudflare@0.1.3
+  - @rishicds/namewire-provider-godaddy@0.2.1
+  - @rishicds/namewire-provider-hostinger@0.1.3
+  - @rishicds/namewire-provider-namecheap@0.1.3
+  - @rishicds/namewire-provider-namify@0.1.3
+  - @rishicds/namewire-provider-porkbun@0.1.3
+  - @rishicds/namewire-provider-spaceship@0.1.3
+  - @rishicds/namewire-target-fly@0.1.3
+  - @rishicds/namewire-target-netlify@0.1.3
+  - @rishicds/namewire-target-railway@0.1.3
+  - @rishicds/namewire-target-render@0.1.3
+  - @rishicds/namewire-target-server@0.1.3
+  - @rishicds/namewire-target-vercel@0.1.3
+
 ## 0.2.2
 
 ### Patch Changes
