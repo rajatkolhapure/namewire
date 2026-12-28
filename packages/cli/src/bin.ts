@@ -3,7 +3,7 @@ import { REPO_URL } from '@rishicds/namewire-core'
 import { namewireHome } from '@rishicds/namewire-core/node'
 import { defineCommand, runMain } from 'citty'
 import pc from 'picocolors'
-import { banner, link } from './ui.ts'
+import { banner, link, starSettled } from './ui.ts'
 import { checkForUpdate } from './update-check.ts'
 import { VERSION } from './version.ts'
 
@@ -46,13 +46,14 @@ if (human && !process.env.NO_UPDATE_NOTIFIER) {
       )
   })
 }
-// NAMEWIRE_NO_PROMO=1 turns the star ask off.
-if (human && !process.env.NAMEWIRE_NO_PROMO) {
-  process.once('exit', () =>
-    process.stderr.write(
-      `\n  ${pc.yellow('★')} Like namewire? Star it on GitHub: ${pc.cyan(link(REPO_URL))}\n\n`,
-    ),
-  )
+// NAMEWIRE_NO_PROMO=1, or any answer to the question after a connect, turns the star ask off.
+if (human) {
+  process.once('exit', () => {
+    if (!starSettled())
+      process.stderr.write(
+        `\n  ${pc.yellow('★')} Like namewire? Star it on GitHub: ${pc.cyan(link(REPO_URL))}\n\n`,
+      )
+  })
 }
 
 runMain(main)

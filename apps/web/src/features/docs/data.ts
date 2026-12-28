@@ -152,6 +152,19 @@ export const COMMANDS: Command[] = [
         description: 'Store the key in ./.env instead of the OS keychain.',
       },
       {
+        name: '--iam',
+        type: 'boolean',
+        default: 'false',
+        description:
+          'aws, gcp and azure: use the identity the aws, gcloud or az command is signed in with. No key is stored.',
+      },
+      {
+        name: '--profile',
+        type: 'string',
+        default: 'the active one',
+        description: 'With --iam: an AWS profile, a gcloud configuration or an Azure subscription ID.',
+      },
+      {
         name: '--remove',
         type: 'boolean',
         default: 'false',
@@ -165,6 +178,7 @@ export const COMMANDS: Command[] = [
         code: 'namewire login cloudflare',
         caption: 'Opens the token page and lists the permissions to tick.',
       },
+      { code: 'namewire login aws --iam', caption: 'Use your AWS SSO session, role or profile.' },
       { code: 'namewire login vercel --remove', caption: 'Forget the Vercel key in the keychain.' },
     ],
     changes:
@@ -348,7 +362,8 @@ export const COMMANDS: Command[] = [
   },
   {
     name: 'mcp',
-    purpose: 'Run the MCP server on stdio, for AI agents such as Claude Code and Cursor.',
+    purpose:
+      'Run the MCP server on stdio, for AI agents such as Claude Code and Cursor. Install it by pasting a prompt: see MCP server.',
     usage: 'namewire mcp',
     args: [],
     examples: [{ code: 'npx namewire mcp', caption: 'Usually started by your MCP client, not by hand.' }],
@@ -356,7 +371,7 @@ export const COMMANDS: Command[] = [
     never: 'Nameservers, transfers, migrations and registration are never offered to agents.',
     notes: [
       'stdout belongs to the protocol; the ready line goes to stderr.',
-      'It works in the folder it starts in: that folder’s namewire.lock and project files.',
+      'It works in the project Claude Code has open (CLAUDE_PROJECT_DIR), or else the folder it starts in: that folder’s namewire.lock and project files.',
     ],
   },
 ]
@@ -626,6 +641,7 @@ export const PLUGINS: PluginDoc[] = [
       { label: 'Session token (temporary credentials only)', env: 'AWS_SESSION_TOKEN', optional: true },
     ],
     setup: [
+      'Sign in with IAM instead of a key: aws sso login (or any AWS profile or role), then namewire login aws --iam. Nothing is stored; namewire asks the aws command for short-lived credentials on each run.',
       'In the IAM console, create a user for namewire (for example namewire-dns) with no console access. Temporary credentials from IAM Identity Center (SSO) or an assumed role also work; see step 4.',
       {
         text: 'On the user, choose Add permissions → Create inline policy → JSON and paste this least-privilege policy. Replace Z0123456789EXAMPLE with your hosted zone ID from Route 53 → Hosted zones, and add one ARN per zone namewire should manage. The two list actions need "Resource": "*" because AWS has no resource-level permissions for them; they only show zone names and IDs.',
@@ -703,6 +719,7 @@ export const PLUGINS: PluginDoc[] = [
       },
     ],
     setup: [
+      'Sign in with IAM instead of a key: gcloud auth login, then namewire login gcp --iam. Nothing is stored; namewire asks the gcloud command for short-lived credentials on each run.',
       {
         text: 'Turn on the Cloud DNS API in the project that holds your zone, or click Enable at console.cloud.google.com/apis/library/dns.googleapis.com.',
         label: 'terminal',
@@ -751,6 +768,7 @@ export const PLUGINS: PluginDoc[] = [
       { label: 'Access token', env: 'AZURE_ACCESS_TOKEN', optional: true },
     ],
     setup: [
+      'Sign in with IAM instead of a key: az login, then namewire login azure --iam. Nothing is stored; namewire asks the az command for short-lived credentials on each run.',
       'Install the Azure CLI and sign in with az login as someone who can create app registrations and assign roles.',
       {
         text: 'Create a service principal. Copy the output now: the password is shown once. appId is the client ID, password the client secret, tenant the tenant ID. It gets no role by default.',
@@ -961,7 +979,11 @@ export const GAPS = [
 /** namewire's own variables. Each plugin's key variables are added from PLUGINS. */
 const GENERAL_ENV: [string, string][] = [
   ['NAMEWIRE_HOME', 'Where plans, snapshots and config.json live. Default ~/.namewire.'],
-  ['NAMEWIRE_NO_PROMO', 'Any value turns off the one-line GitHub star note after interactive runs.'],
+  [
+    'NAMEWIRE_IAM',
+    'Providers to sign in to with IAM instead of keys: aws, gcp, azure, separated by commas. For servers and CI.',
+  ],
+  ['NAMEWIRE_NO_PROMO', 'Any value turns off the GitHub star question and note.'],
   ['CI', 'CI=true turns off prompts. Any value turns off the star note.'],
   ['DEBUG', 'Any value prints the underlying error cause after the message.'],
 ]
@@ -980,20 +1002,20 @@ export const MCP_TOOL_DOCS = [
   {
     name: 'detect_project',
     inputs: 'dir? (string): project folder, default the server’s working folder',
-    does: 'Finds where the project is deployed from its files.',
+    does: 'Finds where the project is deployed from its files, and which accounts are linked.',
     writes: false,
   },
   {
     name: 'plan_connect',
     inputs:
-      'domain (string), target (vercel, netlify, fly, render, railway, server), project (string; the IP for server), provider? (string)',
+      'domain (string), target? (vercel, netlify, fly, render, railway, server), project? (string; the IP for server), provider? (string). Target and project default to what detect_project finds',
     does: 'Builds a plan and returns its ID and the exact changes to show you. Changes nothing.',
     writes: false,
   },
   {
     name: 'apply_plan',
     inputs: 'planId (string, plan_…)',
-    does: 'Applies an approved plan by ID. Refused if DNS changed since planning. Snapshot first, then waits up to two minutes for DNS and HTTPS.',
+    does: 'Applies an approved plan by ID. Refused if DNS changed since planning. Snapshot first, then waits up to 40 seconds for DNS and HTTPS; status picks it up from there.',
     writes: true,
   },
   {

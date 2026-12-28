@@ -4,11 +4,13 @@ import {
   countConnect,
   NamewireError,
   type Plan,
+  REPO_URL,
   type VerifyResult,
   type VerifyStep,
 } from '@rishicds/namewire-core'
 import type { Runtime } from './runtime.ts'
-import { answer, type Io, p, pc, renderPlan, task } from './ui.ts'
+import { readGlobalConfig, writeGlobalConfig } from './settings.ts'
+import { answer, type Io, p, pc, renderPlan, starSettled, task } from './ui.ts'
 
 export interface FlowResult {
   plan: Plan
@@ -107,6 +109,25 @@ export async function verifyLive(rt: Runtime, io: Io, domain: string): Promise<V
         : `DNS for ${domain} hasn't answered yet. Run \`namewire status\` in a few minutes.`,
     )
   return result
+}
+
+/** Once a domain is live, ask for a GitHub star. Any answer is final; Ctrl+C just skips it this time. */
+export async function askForStar(io: Io) {
+  if (!io.interactive || starSettled()) return
+  const choice = await p.select({
+    message: 'If you liked namewire, star it on GitHub?',
+    options: [
+      { value: 'open', label: 'Take me to the page' },
+      { value: 'done', label: 'Already done' },
+      { value: 'never', label: "Don't ask me again" },
+    ],
+  })
+  if (p.isCancel(choice)) return
+  if (choice === 'open') {
+    openUrl(REPO_URL)
+    p.log.info(`Opening ${pc.underline(REPO_URL)}`)
+  }
+  await writeGlobalConfig({ ...(await readGlobalConfig()), starAnswered: true })
 }
 
 /** Best-effort: open a URL in the default browser. The URL is always printed too. */

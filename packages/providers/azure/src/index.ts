@@ -544,6 +544,23 @@ export const azure = defineProvider({
   ],
   setupHint:
     'Create a service principal with `az ad sp create-for-rbac --name namewire`, then give it "DNS Zone Contributor" on the zone.',
+  // Whoever az is signed in as: a person, a managed identity or a federated service principal.
+  // https://learn.microsoft.com/cli/azure/account#az-account-get-access-token (Azure Resource Manager by default)
+  iam: {
+    command: 'az',
+    args: (profile) => [
+      'account',
+      'get-access-token',
+      '--output',
+      'json',
+      ...(profile ? ['--subscription', profile] : []),
+    ],
+    parse: (stdout) => {
+      const t = JSON.parse(stdout) as { accessToken: string; subscription: string }
+      return { accessToken: t.accessToken, subscriptionId: t.subscription }
+    },
+    signIn: 'az login',
+  },
   create: (creds) => {
     if (!creds.subscriptionId) throw new NamewireError('NOT_CONFIGURED', 'Azure DNS needs a subscription ID.')
     if (!creds.accessToken && (!creds.tenantId || !creds.clientId || !creds.clientSecret))

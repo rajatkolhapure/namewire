@@ -99,10 +99,21 @@ export const MCP_SNIPPET = `{
   "mcpServers": {
     "namewire": {
       "command": "npx",
-      "args": ["namewire", "mcp"]
+      "args": ["-y", "namewire@latest", "mcp"]
     }
   }
 }`
+
+/**
+ * Installs the MCP server: paste it into the agent, which knows its own config file better than we do.
+ * Step 3 works with any published version. The README quotes this verbatim (agents.test.ts checks).
+ */
+export const MCP_PROMPT = `Install the namewire MCP server (https://namewire.rishipaul.com/docs#mcp) so you can connect my domains.
+
+1. Add a stdio MCP server named \`namewire\` to your own MCP config, for this project only. It runs \`npx -y namewire@latest mcp\`. In Claude Code that is \`claude mcp add namewire -- npx -y namewire@latest mcp\`. Leave my other servers as they are.
+2. If I have to approve it, reload or restart before you can use it, tell me exactly how.
+3. Then call \`detect_project\` and tell me where this project runs. If an account isn't linked yet, ask me to run \`npx namewire login\` in my own terminal. Never ask me to paste keys or tokens into this chat.
+4. To connect a domain, call \`plan_connect\`, show me the plan, and wait for my yes before you call \`apply_plan\`.`
 
 export const MCP_TOOLS = [
   { name: 'detect_project', writes: false },

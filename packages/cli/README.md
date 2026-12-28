@@ -15,6 +15,8 @@ npx namewire connect        # detect → pick domain → plan → yes → apply 
 
 Commands: `login`, `set-base`, `connect`, `status`, `move`, `disconnect`, `undo`, `doctor`, `mcp`. Script flags: `--domain`, `--target`, `--project`, `--ip`, `--records`, `--provider`, `--yes`, `--json`, `--dry-run`. Exit codes: `0` done, `1` error, `2` plan has changes (`--dry-run`) or drift found (`status`).
 
+AWS, Google Cloud and Azure can skip keys: `namewire login aws --iam` (or `gcp`, `azure`) uses the identity your `aws`, `gcloud` or `az` command is signed in with. In CI, set `NAMEWIRE_IAM=aws`.
+
 Keys can also come from environment variables (`CLOUDFLARE_API_TOKEN`, `VERCEL_TOKEN`, …), which win over the keychain. Every command loads `./.env` (where `login --env` saves keys); a variable already set in the environment wins over the file.
 
 `disconnect` and `move` show detaching the domain from the old Vercel, Netlify, Fly, Render or Railway project as a line in the plan (`↘ detach …`). `move` only detaches once the new site is live. If the old platform refuses, DNS stays as approved, the CLI prints a fix and exits `1`.

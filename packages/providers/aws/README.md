@@ -8,6 +8,12 @@ nameservers (up to two minutes), then reads the zone back and checks that it mat
 Requests are signed with AWS Signature Version 4 (region `us-east-1`, service `route53`) using Web Crypto.
 The AWS SDK isn't needed.
 
+## Sign in with IAM (no key)
+
+Run `aws sso login`, then `namewire login aws --iam`. namewire asks the `aws` command for short-lived credentials each
+time it runs and stores only that choice. Assumed roles, web identity and EC2/ECS roles work the same way. Pick a profile with `--profile <name>`. In CI or on a server, set `NAMEWIRE_IAM=aws`. The identity
+needs the permissions described below. To use a stored key instead, follow the steps.
+
 ## Set it up
 
 1. **Get credentials.** In the [IAM console](https://console.aws.amazon.com/iam/home#/users), create a user
@@ -96,8 +102,8 @@ namewire stops and lists both IDs. Keep the zone whose NS set matches the regist
   builds the exact batch it would send, so an alias conflict or a changed zone is reported before you
   approve. Route 53 itself only checks the batch when it's applied.
 - **Credentials from the environment.** If your shell already has `AWS_ACCESS_KEY_ID` set for other AWS work,
-  namewire uses that key instead of the one saved by `namewire login aws`. `~/.aws/credentials` profiles
-  aren't read. To use a profile, export it with `aws configure export-credentials --profile <name> --format env`.
+  namewire uses that key instead of the one saved by `namewire login aws`. To use a profile
+  from `~/.aws`, run `namewire login aws --iam --profile <name>`.
 - **Limits.** Route 53 allows about five API requests per second per account. namewire retries throttled
   requests with backoff. TTLs can be as low as 0 seconds; namewire uses 300 when a plan doesn't set one.
 - Record types namewire doesn't model (SOA, PTR, NAPTR, HTTPS, SVCB, TLSA…) are left untouched.

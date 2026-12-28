@@ -485,6 +485,25 @@ export const gcp = defineProvider({
   ],
   setupHint:
     'Turn on the Cloud DNS API first: `gcloud services enable dns.googleapis.com`. Records only take effect while the registrar uses the zone’s nameservers.',
+  // Whoever gcloud is signed in as: a person, an attached service account or a federated identity.
+  iam: {
+    command: 'gcloud',
+    args: (profile) => [
+      'config',
+      'config-helper',
+      '--format=json',
+      ...(profile ? [`--configuration=${profile}`] : []),
+    ],
+    parse: (stdout) => {
+      const c = JSON.parse(stdout) as {
+        credential: { access_token: string }
+        configuration?: { properties?: { core?: { project?: string } } }
+      }
+      const project = c.configuration?.properties?.core?.project
+      return { accessToken: c.credential.access_token, ...(project && { project }) }
+    },
+    signIn: 'gcloud auth login',
+  },
   create: (creds) => {
     if (!creds.key && !creds.accessToken)
       throw new NamewireError(

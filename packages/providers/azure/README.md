@@ -4,6 +4,13 @@ Azure DNS for [namewire](https://github.com/rishicds/namewire). Finds your zone 
 record sets, and changes exactly the record sets a plan names through the Azure Resource Manager REST API
 (`api-version=2018-05-01`). No Azure SDK: it signs in as a service principal with the client-credentials flow.
 
+## Sign in with IAM (no key)
+
+Run `az login`, then `namewire login azure --iam`. namewire asks the `az` command for short-lived credentials each
+time it runs and stores only that choice. Managed identities and federated service principals work the same way. Pick a subscription with
+`--profile <subscription-id>`. In CI or on a server, set `NAMEWIRE_IAM=azure`. The identity
+needs the permissions described below. To use a stored key instead, follow the steps.
+
 ## Set it up
 
 You need the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli), signed in with `az login`

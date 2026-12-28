@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import * as p from '@clack/prompts'
 import {
   describePlan,
@@ -9,6 +11,7 @@ import {
   telemetryEnabled,
   toNamewireError,
 } from '@rishicds/namewire-core'
+import { namewireHome } from '@rishicds/namewire-core/node'
 import pc from 'picocolors'
 
 /** How this run talks to the user: interactive prompts, or `--yes` / `--json` script mode. */
@@ -104,11 +107,22 @@ export function link(url: string, text = url, on = !!process.stderr.isTTY): stri
   return on ? `\x1b]8;;${url}\x07${text}\x1b]8;;\x07` : text
 }
 
+/** Sync, because the exit handler needs it. True once the star question is answered, or with NAMEWIRE_NO_PROMO. */
+export function starSettled(): boolean {
+  if (process.env.NAMEWIRE_NO_PROMO) return true
+  try {
+    return !!JSON.parse(readFileSync(join(namewireHome(), 'config.json'), 'utf8')).starAnswered
+  } catch {
+    return false
+  }
+}
+
 /** The startup banner: block letters, tagline, star link, and the telemetry notice. */
 export function banner(
   version: string,
   color = pc.isColorSupported,
   telemetry = telemetryEnabled(process.env),
+  star = !starSettled(),
 ): string {
   const paint = (s: string, i: number) => (color ? `\x1b[38;5;${SHADES[i]}m${s}\x1b[39m` : s)
   return [
@@ -116,7 +130,11 @@ export function banner(
     ...ART.map((row, i) => `  ${paint(row, i)}`),
     '',
     `  ${pc.bold('Point any domain at any site.')} ${pc.dim(`v${version} · every change shown first`)}`,
-    `  ${pc.yellow('★')} ${link(REPO_URL, 'Star namewire on GitHub', color)} ${pc.dim(`(${REPO_URL.replace('https://', '')})`)}`,
+    ...(star
+      ? [
+          `  ${pc.yellow('★')} ${link(REPO_URL, 'Star namewire on GitHub', color)} ${pc.dim(`(${REPO_URL.replace('https://', '')})`)}`,
+        ]
+      : []),
     ...(telemetry ? [`  ${pc.dim(TELEMETRY_NOTICE)}`] : []),
     '',
   ].join('\n')

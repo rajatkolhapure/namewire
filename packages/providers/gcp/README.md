@@ -5,6 +5,13 @@ reads its record sets, and writes every change in a plan as one atomic Cloud DNS
 (`POST …/managedZones/{zone}/changes`). After writing, it waits for the change to finish and reads it back to
 check. It uses no Google SDK. A service-account key is signed into an access token with Web Crypto.
 
+## Sign in with IAM (no key)
+
+Run `gcloud auth login`, then `namewire login gcp --iam`. namewire asks the `gcloud` command for short-lived credentials each
+time it runs and stores only that choice. Attached service accounts and federated identities work the same way. The project comes from gcloud's
+configuration (`--profile <name>` picks one) or `GOOGLE_CLOUD_PROJECT`. In CI or on a server, set `NAMEWIRE_IAM=gcp`. The identity
+needs the permissions described below. To use a stored key instead, follow the steps.
+
 ## Set it up
 
 1. **Turn on the Cloud DNS API** in the project that holds your zone. Open

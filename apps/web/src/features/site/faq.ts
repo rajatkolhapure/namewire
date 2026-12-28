@@ -38,7 +38,7 @@ export const FAQ: Faq[] = [
   {
     id: 'install',
     q: 'How do I install it?',
-    a: 'You don’t have to: paste the prompt from the top of this page into your coding agent, or run `npx namewire connect` yourself (Node 22.18 or newer). Agents can also use it as an MCP server with `npx namewire mcp`, and the web app is in beta.',
+    a: 'You don’t have to: paste the prompt from the top of this page into your coding agent, or run `npx namewire connect` yourself (Node 22.18 or newer). Agents can also use it as an MCP server: copy the install prompt from the MCP section and your agent sets it up. The web app is in beta.',
     mood: 'excited',
     links: [
       { label: 'Install guide', href: '/docs#install' },
@@ -79,7 +79,7 @@ export const FAQ: Faq[] = [
   {
     id: 'agents',
     q: 'Can my AI agent use it?',
-    a: 'Yes. The MCP server gives agents detect, plan, apply-by-ID, status and availability checks. Applying takes only a plan ID you’ve been shown, and your client asks you before it runs.',
+    a: 'Yes: paste the MCP install prompt into your agent and it sets itself up. It gets detect, plan, apply-by-ID, status and availability checks. Applying takes only a plan ID you’ve been shown, and your client asks you before it runs.',
     mood: 'curious',
     links: [{ label: 'MCP server docs', href: '/docs#mcp' }],
   },

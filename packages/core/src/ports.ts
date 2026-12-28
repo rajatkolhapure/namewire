@@ -142,8 +142,24 @@ interface PluginBase {
 
 export type Credentials = Record<string, string>
 
+/**
+ * Sign in with an identity the user already has (SSO, a role, a managed identity) instead of a stored key.
+ * Only data: the CLI runs the cloud's own command line and hands the result to `create`. The web app never does.
+ */
+export interface IamSignIn {
+  /** The cloud's command line, e.g. `aws`. */
+  command: string
+  /** Arguments that print short-lived credentials. `profile` picks a named identity. */
+  args(profile?: string): string[]
+  /** That output → the same credentials `create` takes. */
+  parse(stdout: string): Credentials
+  /** What the user runs to sign in, e.g. `aws sso login`. */
+  signIn: string
+}
+
 export interface ProviderPlugin extends PluginBase {
   kind: 'provider'
+  iam?: IamSignIn
   create(credentials: Credentials): Provider
 }
 

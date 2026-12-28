@@ -176,7 +176,9 @@ npx namewire connect --domain rishipaul.com --records records.txt
 **Flags for scripts:** `--domain`, `--target`, `--project`, `--ip`, `--provider`, `--yes`, `--json`, `--dry-run`.
 **Exit codes:** `0` done · `1` error · `2` the plan has changes (with `--dry-run`) or drift was found (`status`).
 
-After each interactive run the CLI prints one line asking for a GitHub star (on stderr, never with `--json` or in CI). `NAMEWIRE_NO_PROMO=1` turns it off.
+**IAM sign-in.** `namewire login aws --iam` (also `gcp`, `azure`) uses the identity your `aws`, `gcloud` or `az` command is signed in with: SSO, roles, managed identities. No key is stored. On servers and in CI, set `NAMEWIRE_IAM=aws`.
+
+**Star question.** Once a domain is live, namewire asks once if you'd like to star it on GitHub (take me to the page, already done, don't ask again). Until you answer, interactive runs end with one line about it (on stderr, never with `--json` or in CI). `NAMEWIRE_NO_PROMO=1` turns both off.
 
 **Usage count.** When a connect finishes, the CLI and MCP server send one anonymous ping, `{"via":"cli"}` or `{"via":"mcp"}`, to `namewire.rishipaul.com/api/count`, so we know how many domains namewire has connected. No domain, record, IP or machine ID is sent or stored. It is on by default; `NAMEWIRE_TELEMETRY=0` (or `DO_NOT_TRACK=1`) turns it off. The running total is public at [/api/count](https://namewire.rishipaul.com/api/count).
 
@@ -184,17 +186,28 @@ After each interactive run the CLI prints one line asking for a GitHub star (on 
 
 ### MCP
 
-Add to `.mcp.json` (Claude Code) or your client's config:
+Paste this into your agent and it installs the server itself:
+
+```text
+Install the namewire MCP server (https://namewire.rishipaul.com/docs#mcp) so you can connect my domains.
+
+1. Add a stdio MCP server named `namewire` to your own MCP config, for this project only. It runs `npx -y namewire@latest mcp`. In Claude Code that is `claude mcp add namewire -- npx -y namewire@latest mcp`. Leave my other servers as they are.
+2. If I have to approve it, reload or restart before you can use it, tell me exactly how.
+3. Then call `detect_project` and tell me where this project runs. If an account isn't linked yet, ask me to run `npx namewire login` in my own terminal. Never ask me to paste keys or tokens into this chat.
+4. To connect a domain, call `plan_connect`, show me the plan, and wait for my yes before you call `apply_plan`.
+```
+
+Or add it by hand to `.mcp.json` (Claude Code) or your client's config:
 
 ```json
 {
   "mcpServers": {
-    "namewire": { "command": "npx", "args": ["namewire", "mcp"] }
+    "namewire": { "command": "npx", "args": ["-y", "namewire@latest", "mcp"] }
   }
 }
 ```
 
-Tools: `detect_project`, `plan_connect`, `apply_plan` (marked destructive, so your client asks you first), `status`, `check_availability`. Nameserver changes, transfers, migrations and registration are **never** exposed to agents.
+Tools: `detect_project`, `plan_connect`, `apply_plan` (marked destructive, so your client asks you first), `status`, `check_availability`. Nameserver changes, transfers, migrations and registration are **never** exposed to agents. Accounts are read again on every call, so after `npx namewire login` the agent carries on without a restart.
 
 ## How it works
 
@@ -252,7 +265,7 @@ flowchart LR
 | --- | --- |
 | Cloudflare · Porkbun · Spaceship | ✅ 0.1 |
 | GoDaddy · Namecheap · Hostinger | ✅ 0.1 |
-| AWS Route 53 · Google Cloud DNS · Azure DNS | ✅ 0.1 |
+| AWS Route 53 · Google Cloud DNS · Azure DNS | ✅ 0.1 (keys, or IAM sign-in with `--iam`) |
 | Namify | ✅ 0.1 (partner API key; not yet tested against a live account) |
 | Name.com · NameSilo · DigitalOcean | v1.1, [help wanted](./CONTRIBUTING.md#add-a-provider-or-target) |
 | Gandi · IONOS · Dynadot | v1.2 |

@@ -285,7 +285,7 @@ const FIXES: Record<string, [ErrorCode, string?]> = {
   IncompleteSignature: ['AUTH_FAILED'],
   ExpiredToken: [
     'AUTH_FAILED',
-    'These temporary AWS credentials have expired. Get fresh ones (for example `aws sso login`) and set AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and AWS_SESSION_TOKEN again.',
+    'These temporary AWS credentials have expired. Sign in again (for example `aws sso login`). `namewire login aws --iam` picks up fresh ones by itself from then on.',
   ],
   AccessDenied: [
     'AUTH_FAILED',
@@ -593,6 +593,21 @@ export const aws = defineProvider({
   ],
   setupHint:
     'Give the IAM user only the inline policy from the @rishicds/namewire-provider-aws README, scoped to your hosted zone.',
+  // Resolves SSO, assumed roles, web identity and instance roles, exactly as the AWS CLI does.
+  // https://docs.aws.amazon.com/cli/latest/reference/configure/export-credentials.html
+  iam: {
+    command: 'aws',
+    args: (profile) => ['configure', 'export-credentials', ...(profile ? ['--profile', profile] : [])],
+    parse: (stdout) => {
+      const c = JSON.parse(stdout) as { AccessKeyId: string; SecretAccessKey: string; SessionToken?: string }
+      return {
+        accessKeyId: c.AccessKeyId,
+        secretAccessKey: c.SecretAccessKey,
+        ...(c.SessionToken && { sessionToken: c.SessionToken }),
+      }
+    },
+    signIn: 'aws sso login',
+  },
   create: (creds) => {
     if (!creds.accessKeyId || !creds.secretAccessKey)
       throw new NamewireError('NOT_CONFIGURED', 'No AWS access key ID and secret access key.')

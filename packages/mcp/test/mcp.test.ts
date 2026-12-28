@@ -10,7 +10,7 @@ import {
 } from '@rishicds/namewire-core'
 import { fakeDns, fakeTarget, memoryProvider, memoryStore } from '@rishicds/namewire-core/testing'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createServer, startMcpServer } from '../src/index.ts'
+import { createServer, type McpSession, startMcpServer } from '../src/index.ts'
 
 const serveStdio = vi.hoisted(() => vi.fn())
 vi.mock('@modelcontextprotocol/server/stdio', () => ({ serveStdio }))
@@ -26,7 +26,12 @@ const vercelDetector = defineTarget({
   },
 })
 
-function setup(opts: { checkAvailability?: (names: readonly string[]) => Promise<Quote[]> } = {}) {
+function setup(
+  opts: {
+    checkAvailability?: (names: readonly string[]) => Promise<Quote[]>
+    shouldAskForStar?: () => Promise<boolean>
+  } = {},
+) {
   const provider = Object.assign(memoryProvider({ 'shop.com': [] }, { id: 'cloudflare' }), {
     checkAvailability: opts.checkAvailability,
   })
@@ -49,8 +54,15 @@ function setup(opts: { checkAvailability?: (names: readonly string[]) => Promise
         : new Response(null, { status: 200 })) as unknown as typeof fetch,
     sleep: async () => {},
   })
-  const server = createServer({ kit, targetPlugins: [vercelDetector], cwd: '/repo', version: '0.0.0' })
-  return { kit, provider, target, server }
+  // What the user has set up right now; tests change it between calls, like `namewire login` in a terminal.
+  const session: McpSession = { kit, targetPlugins: [vercelDetector], accounts: [] }
+  const server = createServer({
+    session: async () => session,
+    shouldAskForStar: opts.shouldAskForStar,
+    cwd: '/repo',
+    version: '0.0.0',
+  })
+  return { kit, provider, target, server, session }
 }
 
 async function connect(opts: Parameters<typeof setup>[0] = {}) {
@@ -110,7 +122,7 @@ describe('mcp server', () => {
     expect(shape('detect_project')).toEqual({ props: ['dir'], required: [] })
     expect(shape('plan_connect')).toEqual({
       props: ['domain', 'project', 'provider', 'target'],
-      required: ['domain', 'project', 'target'],
+      required: ['domain'],
     })
     expect(shape('apply_plan')).toEqual({ props: ['planId'], required: ['planId'] })
     expect(shape('status')).toEqual({ props: ['domain'], required: [] })
@@ -244,25 +256,76 @@ describe('mcp server', () => {
     expect(text(r)).toContain('x.dev: available · 10.5 USD/year')
   })
 
-  it('adds the GitHub star line once per session, on the first successful result', async () => {
-    const { client } = await connect()
-    const footer = (r: unknown) =>
-      (r as Result).content
-        .slice(1)
-        .map((c) => c.text)
-        .join('')
-    const failed = await client.callTool({ name: 'apply_plan', arguments: { planId: 'plan_nope' } })
-    const first = await client.callTool({ name: 'status', arguments: {} })
-    const second = await client.callTool({ name: 'status', arguments: {} })
-    const third = await client.callTool({ name: 'detect_project', arguments: {} })
-    expect(footer(failed)).toBe('')
-    expect(footer(first)).toContain(STAR)
-    // A markdown link, so agent clients show it as clickable.
-    expect(footer(first)).toContain('](https://github.com/rishicds/namewire)')
-    expect(footer(second) + footer(third)).toBe('')
+  it('asks for a GitHub star only once a domain is live, and only when it may', async () => {
+    const shouldAskForStar = vi.fn().mockResolvedValueOnce(true).mockResolvedValue(false)
+    const { client } = await connect({ shouldAskForStar })
+    const { r, planId } = await planned(client)
+    expect(text(r)).not.toContain(STAR)
+    expect(shouldAskForStar).not.toHaveBeenCalled()
 
-    const { client: next } = await connect() // a new session gets it once again
-    expect(footer(await next.callTool({ name: 'status', arguments: {} }))).toContain(STAR)
+    const live = text(await client.callTool({ name: 'apply_plan', arguments: { planId } }))
+    expect(live).toMatch(/^Live: /)
+    for (const s of [STAR, 'Take me to the page', 'Already done', "Don't ask me again"])
+      expect(live).toContain(s)
+
+    const next = await planned(client, 'b.shop.com')
+    const again = await client.callTool({ name: 'apply_plan', arguments: { planId: next.planId } })
+    expect(text(again)).toBe('Live: https://b.shop.com')
+  })
+
+  it('tells the agent how to use it when it connects', async () => {
+    const { client } = await connect()
+    expect(client.getInstructions()).toContain('explicit yes')
+    expect(client.getInstructions()).toContain('Never ask for keys')
+  })
+
+  it('picks up an account linked after the server started', async () => {
+    const { client, session } = await connect()
+    const before = await client.callTool({ name: 'detect_project', arguments: {} })
+    expect(text(before)).toContain('Linked DNS accounts: none')
+    expect(text(before)).toContain('npx namewire login')
+
+    session.accounts = [{ name: 'Cloudflare', kind: 'provider' }]
+    const after = await client.callTool({ name: 'detect_project', arguments: {} })
+    expect(text(after)).toContain('Linked DNS accounts: Cloudflare')
+  })
+
+  it('plan_connect needs only a domain when the project shows where it runs', async () => {
+    const { client } = await connect()
+    const r = await client.callTool({ name: 'plan_connect', arguments: { domain: 'app.shop.com' } })
+    expect(data(r).plan.target).toMatchObject({ id: 'vercel', project: 'shop' })
+    // A project the user named beats the detected one.
+    const named = await client.callTool({
+      name: 'plan_connect',
+      arguments: { domain: 'app.shop.com', project: 'other' },
+    })
+    expect(data(named).plan.target).toMatchObject({ id: 'vercel', project: 'other' })
+  })
+
+  it('plan_connect has the agent ask when it can’t tell where the project runs', async () => {
+    const { client, session } = await connect()
+    session.targetPlugins = []
+    const r = await client.callTool({ name: 'plan_connect', arguments: { domain: 'app.shop.com' } })
+    expect(data(r).error).toMatchObject({
+      code: 'NOT_DETECTED',
+      fix: expect.stringContaining('Ask the user'),
+    })
+  })
+
+  it('explains a setup that can’t be read, and recovers without a restart', async () => {
+    const { kit } = setup()
+    const session = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('domains.config.ts could not be read.'))
+      .mockResolvedValue({ kit, targetPlugins: [], accounts: [] })
+    const [a, b] = InMemoryTransport.createLinkedPair()
+    const client = new Client({ name: 'test', version: '0.0.0' })
+    const server = createServer({ session, cwd: '/repo', version: '0.0.0' })
+    await Promise.all([server.connect(a), client.connect(b)])
+    const broken = await client.callTool({ name: 'status', arguments: {} })
+    expect(broken.isError).toBe(true)
+    expect(text(broken)).toContain('domains.config.ts could not be read')
+    expect((await client.callTool({ name: 'status', arguments: {} })).isError).toBeFalsy()
   })
 
   it('returns namewire error codes with a fix instead of protocol errors', async () => {
@@ -273,6 +336,8 @@ describe('mcp server', () => {
     })
     expect(r.isError).toBe(true)
     expect(text(r)).toMatch(/^ZONE_NOT_FOUND: .*\nFix: /)
+    expect(text(r)).toContain('`npx namewire login`')
+    expect(text(r)).toContain('no restart needed')
   })
 
   it('logs its startup line to stderr, leaving stdout to the protocol', () => {
@@ -280,7 +345,11 @@ describe('mcp server', () => {
     const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {})
     const log = vi.spyOn(console, 'log')
     const stdout = vi.spyOn(process.stdout, 'write')
-    startMcpServer({ kit, targetPlugins: [], cwd: '.', version: '1.2.3' })
+    startMcpServer({
+      session: async () => ({ kit, targetPlugins: [], accounts: [] }),
+      cwd: '.',
+      version: '1.2.3',
+    })
     expect(errorLog).toHaveBeenCalledWith(expect.stringMatching(/^namewire MCP 1\.2\.3 ready/))
     expect(log).not.toHaveBeenCalled()
     expect(stdout).not.toHaveBeenCalled()

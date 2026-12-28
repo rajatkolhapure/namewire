@@ -10,7 +10,7 @@ import {
 } from '@rishicds/namewire-core'
 import { httpsSnippet } from '@rishicds/namewire-target-server'
 import { defineCommand } from 'citty'
-import { confirmAndApply } from '../flow.ts'
+import { askForStar, confirmAndApply } from '../flow.ts'
 import { createRuntime, isProvider, isTarget, type Runtime } from '../runtime.ts'
 import { readCredentials, readGlobalConfig, readProjectConfig, writeProjectConfig } from '../settings.ts'
 import { answer, createIo, emit, type Io, p, pc, reportError } from '../ui.ts'
@@ -66,6 +66,7 @@ export default defineCommand({
             'HTTPS lives on your server: add one of these',
           )
         }
+        if (result.verify?.live) await askForStar(io)
         if (!io.json)
           p.outro(result.verify?.live ? `Done. ${pc.dim('Choices saved to domains.config.ts')}` : 'Applied.')
       }

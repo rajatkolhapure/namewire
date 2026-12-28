@@ -2,7 +2,7 @@ import { ERROR_FIXES, type ErrorCode } from '@rishicds/namewire-core'
 import { Link2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Badge, CodeBlock, cn } from '@/design-system'
-import { AGENT_PROMPT, MCP_SNIPPET } from '@/features/landing/data'
+import { AGENT_PROMPT, MCP_PROMPT, MCP_SNIPPET } from '@/features/landing/data'
 import { REPO_URL } from '@/lib/site'
 import {
   COMMANDS,
@@ -198,7 +198,7 @@ function Quickstart() {
         <Strong>With a coding agent.</Strong> Paste this into Claude Code, Cursor, Codex or any agent that can
         run commands. It shows you the plan and waits for your yes; keys never go through the chat.
       </P>
-      <CodeBlock code={AGENT_PROMPT} label="prompt" />
+      <CodeBlock code={AGENT_PROMPT} label="prompt" className="[&_pre]:whitespace-pre-wrap" />
       <P className="mt-8">
         <Strong>Interactive.</Strong> Connect your accounts once per machine. Then run <C>connect</C> in any
         deployed project: it finds where the site runs, suggests a domain, shows the plan and waits for your
@@ -365,8 +365,10 @@ function Cli() {
             <C>{'{ "error": { code, message, fix, details } }'}</C>.
           </>,
           <>
-            After interactive runs, one line on stderr asks for a GitHub star. Never with <C>--json</C>, in{' '}
-            <C>mcp</C> or in CI; <C>NAMEWIRE_NO_PROMO=1</C> turns it off.
+            Once a domain is live, <C>connect</C> asks if you’d like to star namewire on GitHub: open the
+            page, already done, or don’t ask again. Any answer is final for this machine. Until then, one line
+            on stderr after interactive runs mentions it. Never with <C>--json</C>, in <C>mcp</C> or in CI;{' '}
+            <C>NAMEWIRE_NO_PROMO=1</C> turns it off.
           </>,
         ]}
       />
@@ -464,6 +466,22 @@ function Plugins() {
         Add each with <C>namewire login &lt;id&gt;</C>, or set its environment variables. Tick only the
         permissions listed: namewire needs nothing more.
       </P>
+      <H3 id="plugins-iam">AWS, Google Cloud and Azure: sign in with IAM</H3>
+      <P className="mt-3">
+        No key needed. With <C>--iam</C>, namewire asks the cloud’s own command line for short-lived
+        credentials each time it runs, so SSO, assumed roles, managed identities and federated sign-ins all
+        work. It saves only your choice, never a credential. Sign in there first; the identity still needs the
+        permissions listed for that provider below.
+      </P>
+      <Shell
+        code={`namewire login aws --iam    # --profile <name> picks an AWS profile
+namewire login gcp --iam    # --profile <name> picks a gcloud configuration
+namewire login azure --iam  # --profile <id> picks a subscription`}
+      />
+      <P>
+        On a server or in CI, set <C>NAMEWIRE_IAM=aws</C> (or <C>aws,gcp,azure</C>) instead of logging in. The{' '}
+        <C>aws</C>, <C>gcloud</C> or <C>az</C> command has to be installed.
+      </P>
       {PLUGINS.map((p) => (
         <PluginRef key={p.id} p={p} />
       ))}
@@ -539,8 +557,8 @@ function Configuration() {
 
       <H3 id="config-global">Machine config</H3>
       <P className="mt-3">
-        <C>~/.namewire/config.json</C> holds one setting today, the base domain from <C>set-base</C>:{' '}
-        <C>{'{ "base": "rishipaul.com" }'}</C>.
+        <C>~/.namewire/config.json</C> holds the base domain from <C>set-base</C> and whether you answered the
+        star question: <C>{'{ "base": "rishipaul.com" }'}</C>.
       </P>
 
       <H3 id="config-lock">namewire.lock</H3>
@@ -578,17 +596,24 @@ function Mcp() {
       lede="Let an AI agent connect domains for you. It can look and plan on its own; every change waits for your yes."
     >
       <P>
-        <Strong>Claude Code</Strong>, from your project folder:
+        <Strong>Install it with a prompt.</Strong> Paste this into Claude Code, Cursor, Codex or any agent
+        that supports MCP, in your project. It adds the server to its own config and tells you if it needs a
+        restart.
       </P>
-      <Shell code="claude mcp add namewire -- npx namewire mcp" />
+      <CodeBlock code={MCP_PROMPT} label="prompt" className="mt-4 max-w-3xl [&_pre]:whitespace-pre-wrap" />
+      <P className="mt-8">
+        <Strong>By hand, in Claude Code</Strong>, from your project folder:
+      </P>
+      <Shell code="claude mcp add namewire -- npx -y namewire@latest mcp" />
       <P>
-        <Strong>Any other client</Strong>, such as Cursor: add this to <C>.mcp.json</C> or the client’s MCP
-        config.
+        <Strong>By hand, in any other client</Strong>, such as Cursor: add this to <C>.mcp.json</C> or the
+        client’s MCP config.
       </P>
       <CodeBlock code={MCP_SNIPPET} label=".mcp.json" className="mt-4 max-w-3xl" />
       <P>
-        The server works on the folder the client starts it in, with the keys you added through{' '}
-        <C>namewire login</C> or environment variables.
+        The server works on the project Claude Code has open, or the folder another client starts it in. It
+        reads your accounts again on every call, so after <C>namewire login</C> the agent can just carry on:
+        no restart.
       </P>
       <Table
         head={['Tool', 'Inputs', 'What it does', 'Writes']}

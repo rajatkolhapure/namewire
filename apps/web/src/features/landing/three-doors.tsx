@@ -2,7 +2,7 @@ import { ArrowRight } from 'lucide-react'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { buttonStyles, CodeBlock } from '@/design-system'
-import { CLI_SNIPPET, MCP_SNIPPET, MCP_TOOLS } from './data'
+import { CLI_SNIPPET, MCP_PROMPT, MCP_TOOLS } from './data'
 import { Section } from './section'
 
 /** One door: what it's for on the left, what it looks like on the right. */
@@ -92,16 +92,16 @@ export function ThreeDoors() {
         name="MCP server"
         copy={{
           title: 'For agents, with a human in the loop',
-          body: 'Claude Code, Cursor and other MCP clients get the same plan and apply tools as the CLI. Applying always needs a plan you approved.',
+          body: 'Paste one prompt and your agent installs it: Claude Code, Cursor or any other MCP client. It gets the same plan and apply tools as the CLI, and applying always needs a plan you approved.',
           points: [
+            'No config file to edit yourself',
             'apply_plan is marked destructive',
             'Nameserver moves stay CLI-only',
-            'Same error codes and fixes as the CLI',
           ],
         }}
       >
         <div className="grid gap-4">
-          <CodeBlock code={MCP_SNIPPET} label=".mcp.json" />
+          <CodeBlock code={MCP_PROMPT} label="prompt" className="[&_pre]:whitespace-pre-wrap" />
           <ul className="flex flex-wrap gap-x-5 gap-y-2 font-mono text-xs text-fg-subtle">
             {MCP_TOOLS.map((t) => (
               <li key={t.name} className={t.writes ? 'text-warning' : undefined}>

@@ -1,8 +1,11 @@
+import { exec } from 'node:child_process'
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { promisify } from 'node:util'
 import { Entry } from '@napi-rs/keyring'
-import { type Credentials, NamewireError, type Plugin } from '@rishicds/namewire-core'
+import { type Credentials, NamewireError, type Plugin, type ProviderPlugin } from '@rishicds/namewire-core'
 import { namewireHome } from '@rishicds/namewire-core/node'
 
 /**
@@ -41,6 +44,62 @@ export function readCredentials(plugin: Plugin): Credentials | undefined {
   const stored = keychainGet(plugin.id)
   const merged = stored ? { ...stored, ...fromEnv } : undefined
   return merged && complete(merged) ? merged : undefined
+}
+
+/** A saved choice to sign in through the cloud's own command line. Holds no secret. */
+export interface IamChoice {
+  profile?: string
+}
+
+/**
+ * `NAMEWIRE_IAM=aws,gcp` (servers and CI have no keychain) wins; then keys, then the choice
+ * `login --iam` saved, so a key in the environment still beats anything stored.
+ */
+export function readIam(plugin: Plugin): IamChoice | undefined {
+  if (plugin.kind !== 'provider' || !plugin.iam) return undefined
+  if (process.env.NAMEWIRE_IAM?.split(',').some((id) => id.trim() === plugin.id)) return {}
+  if (readCredentials(plugin)) return undefined
+  const stored = keychainGet(plugin.id)
+  return stored?.iam ? { profile: stored.profile } : undefined
+}
+
+/** Ask the cloud's command line for short-lived credentials. Nothing it returns is stored. */
+export async function iamCredentials(plugin: ProviderPlugin, { profile }: IamChoice): Promise<Credentials> {
+  const { iam } = plugin
+  if (!iam) throw new NamewireError('VALIDATION', `${plugin.name} has no IAM sign-in.`)
+  // It goes into a shell command (gcloud and az are .cmd files on Windows), so only plain names pass.
+  if (profile && !/^\w[\w.@+-]*$/.test(profile))
+    throw new NamewireError('VALIDATION', `"${profile}" is not a profile name namewire can use.`, {
+      fix: 'Use a name made of letters, digits, dots, dashes and underscores (for Azure, the subscription ID).',
+    })
+  try {
+    // From the home folder: cmd.exe looks in the current folder first, and a project could plant an aws.cmd there.
+    const { stdout } = await promisify(exec)([iam.command, ...iam.args(profile)].join(' '), {
+      cwd: homedir(),
+      timeout: 30_000,
+      windowsHide: true,
+    })
+    // Optional, non-secret settings (GOOGLE_CLOUD_PROJECT, AZURE_RESOURCE_GROUP) still come from the environment.
+    const settings = plugin.credentials.flatMap((f) => {
+      const v = f.optional && !f.secret && f.env ? process.env[f.env] : undefined
+      return v ? [[f.key, v]] : []
+    })
+    return { ...iam.parse(stdout), ...Object.fromEntries(settings) }
+  } catch (cause) {
+    const said = String((cause as { stderr?: string }).stderr ?? '')
+      .trim()
+      .split('\n')
+      .pop()
+      ?.trim()
+    throw new NamewireError(
+      'AUTH_FAILED',
+      `Could not sign in to ${plugin.name} with \`${iam.command}\`${said ? `: ${said}` : '.'}`,
+      {
+        fix: `Run \`${iam.signIn}\` in a terminal, then try again. This needs the \`${iam.command}\` command installed.`,
+        cause,
+      },
+    )
+  }
 }
 
 export async function saveCredentials(
@@ -86,6 +145,8 @@ function keychainGet(id: string): Credentials | undefined {
 export interface GlobalConfig {
   /** Default domain: new projects get `<project>.<base>`. */
   base?: string
+  /** The GitHub star question was answered (or an agent was given it): never ask on this machine again. */
+  starAnswered?: boolean
 }
 
 const globalPath = () => join(namewireHome(), 'config.json')
